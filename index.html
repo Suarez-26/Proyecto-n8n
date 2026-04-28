@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Justificación de Inasistencia</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #151820;
+      --surface2: #1c202c;
+      --border: #272b38;
+      --accent: #4f8ef7;
+      --accent2: #7c3aed;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --text: #e8ecf5;
+      --muted: #6b7280;
+      --radius: 14px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Background glow */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 700px; height: 500px;
+      background: radial-gradient(ellipse, rgba(79,142,247,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -200px; right: -100px;
+      width: 500px; height: 400px;
+      background: radial-gradient(ellipse, rgba(124,58,237,0.10) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      width: 100%;
+      max-width: 620px;
+      position: relative;
+      z-index: 1;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 2rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(79,142,247,0.12);
+      border: 1px solid rgba(79,142,247,0.25);
+      color: var(--accent);
+      font-family: 'Syne', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+    .badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+    h1 span {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 300;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    }
+
+    /* Sections */
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      margin-top: 1.8rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-title:first-of-type { margin-top: 0; }
+
+    /* Fields */
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 1rem;
+    }
+    label {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #9ca3b0;
+    }
+    label span.req { color: var(--accent); margin-left: 2px; }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="date"],
+    select,
+    textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      -webkit-appearance: none;
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79,142,247,0.12);
+    }
+    select { cursor: pointer; }
+    select option { background: var(--surface2); }
+    textarea { resize: vertical; min-height: 90px; }
+
+    /* File upload */
+    .upload-area {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      background: var(--surface2);
+    }
+    .upload-area:hover, .upload-area.drag-over {
+      border-color: var(--accent);
+      background: rgba(79,142,247,0.05);
+    }
+    .upload-area input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+    .upload-text { font-size: 0.85rem; color: var(--muted); }
+    .upload-text strong { color: var(--accent); }
+    .file-name {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--success);
+      font-weight: 500;
+      display: none;
+    }
+
+    /* Notice box */
+    .notice {
+      background: rgba(79,142,247,0.07);
+      border: 1px solid rgba(79,142,247,0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      color: #93b4e8;
+      margin-bottom: 1.5rem;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .notice-icon { flex-shrink: 0; margin-top: 1px; }
+
+    /* Submit */
+    .btn-submit {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(79,142,247,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 0.5rem;
+    }
+    .btn-submit:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 28px rgba(79,142,247,0.35);
+    }
+    .btn-submit:active { transform: translateY(0); }
+    .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Spinner */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem; right: 2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      transform: translateX(150%);
+      transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 100;
+      max-width: 320px;
+    }
+    .toast.show { transform: translateX(0); }
+    .toast.success .toast-icon { color: var(--success); font-size: 1.3rem; }
+    .toast.error .toast-icon { color: var(--danger); font-size: 1.3rem; }
+    .toast-msg { font-weight: 500; }
+    .toast-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    /* Error state */
+    input.error, select.error, textarea.error {
+      border-color: var(--danger);
+    }
+    .error-msg {
+      font-size: 0.75rem;
+      color: var(--danger);
+      display: none;
+    }
+    .error-msg.show { display: block; }
+
+    @media (max-width: 480px) {
+      .row { grid-template-columns: 1fr; }
+      .card { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="header">
+    <div class="badge">Sistema Automatizado</div>
+    <h1>Justificación de<br><span>Inasistencia</span></h1>
+    <p class="subtitle">Completa el formulario y adjunta tu documento soporte. Recibirás el resultado por Telegram.</p>
+  </div>
+
+  <div class="card">
+    <form id="justForm" novalidate>
+
+      <!-- Datos personales -->
+      <div class="section-title">Datos del Estudiante</div>
+
+      <div class="row">
+        <div class="field">
+          <label>Nombre completo <span class="req">*</span></label>
+          <input type="text" id="nombre" name="nombre" placeholder="Ej. Ana Gómez" required/>
+          <span class="error-msg" id="err-nombre">Campo requerido</span>
+        </div>
+        <div class="field">
+          <label>ID / Código estudiantil <span class="req">*</span></label>
+          <input type="text" id="idEstudiante" name="idEstudiante" placeholder="Ej. 2024001" required/>
+          <span class="error-msg" id="err-id">Campo requerido</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Correo electrónico <span class="req">*</span></label>
+        <input type="email" id="correo" name="correo" placeholder="tucorreo@universidad.edu" required/>
+        <span class="error-msg" id="err-correo">Ingresa un correo válido</span>
+      </div>
+
+      <div class="field">
+        <label>Usuario de Telegram <span class="req">*</span></label>
+        <input type="text" id="telegram" name="telegram" placeholder="@tuusuario" required/>
+        <span class="error-msg" id="err-telegram">Campo requerido</span>
+      </div>
+
+      <!-- Detalles de la inasistencia -->
+      <div class="section-title">Detalles de la Inasistencia</div>
+
+      <div class="row">
+        <div class="field">
+          <label>Fecha de inasistencia <span class="req">*</span></label>
+          <input type="date" id="fecha" name="fecha" required/>
+          <span class="error-msg" id="err-fecha">Selecciona una fecha</span>
+        </div>
+        <div class="field">
+          <label>Motivo <span class="req">*</span></label>
+          <select id="motivo" name="motivo" required>
+            <option value="">Seleccionar motivo...</option>
+            <option value="medico">Cita o incapacidad médica</option>
+            <option value="familiar">Urgencia familiar</option>
+            <option value="accidente">Accidente o siniestro</option>
+            <option value="laboral">Diligencia laboral</option>
+            <option value="otro">Otro</option>
+          </select>
+          <span class="error-msg" id="err-motivo">Selecciona un motivo</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Descripción adicional</label>
+        <textarea id="descripcion" name="descripcion" placeholder="Describe brevemente la situación (opcional)..."></textarea>
+      </div>
+
+      <!-- Documento soporte -->
+      <div class="section-title">Documento Soporte</div>
+
+      <div class="field">
+        <label>Adjuntar archivo <span class="req">*</span></label>
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="archivo" name="archivo" accept=".pdf,.jpg,.jpeg,.png" required/>
+          <span class="upload-icon">📎</span>
+          <div class="upload-text">
+            <strong>Haz clic para subir</strong> o arrastra el archivo aquí<br>
+            PDF, JPG o PNG — máx. 5 MB
+          </div>
+          <div class="file-name" id="fileName"></div>
+        </div>
+        <span class="error-msg" id="err-archivo">Debes adjuntar un documento soporte</span>
+      </div>
+
+      <div class="notice">
+        <span class="notice-icon">ℹ️</span>
+        <div>
+          Tu solicitud será analizada automáticamente por IA. Recibirás una notificación en Telegram con el resultado en menos de 5 minutos.
+        </div>
+      </div>
+
+      <button type="submit" class="btn-submit" id="btnSubmit">
+        <span id="btnText">Enviar Solicitud →</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+
+    </form>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toastIcon"></span>
+  <div>
+    <div class="toast-msg" id="toastMsg"></div>
+    <div class="toast-sub" id="toastSub"></div>
+  </div>
+</div>
+
+<script>
+  // ── Drag & drop ──────────────────────────────────────────────
+  const uploadArea = document.getElementById('uploadArea');
+  const fileInput  = document.getElementById('archivo');
+  const fileName   = document.getElementById('fileName');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) {
+      fileName.textContent = '✔ ' + fileInput.files[0].name;
+      fileName.style.display = 'block';
+    }
+  });
+
+  ['dragover','dragenter'].forEach(e => {
+    uploadArea.addEventListener(e, ev => { ev.preventDefault(); uploadArea.classList.add('drag-over'); });
+  });
+  ['dragleave','drop'].forEach(e => {
+    uploadArea.addEventListener(e, ev => {
+      ev.preventDefault(); uploadArea.classList.remove('drag-over');
+      if (e === 'drop' && ev.dataTransfer.files[0]) {
+        fileInput.files = ev.dataTransfer.files;
+        fileName.textContent = '✔ ' + ev.dataTransfer.files[0].name;
+        fileName.style.display = 'block';
+      }
+    });
+  });
+
+  // ── Toast ────────────────────────────────────────────────────
+  function showToast(type, msg, sub) {
+    const t = document.getElementById('toast');
+    t.className = 'toast ' + type;
+    document.getElementById('toastIcon').textContent = type === 'success' ? '✅' : '❌';
+    document.getElementById('toastMsg').textContent  = msg;
+    document.getElementById('toastSub').textContent  = sub || '';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 5000);
+  }
+
+  // ── Validation ───────────────────────────────────────────────
+  function validate() {
+    let ok = true;
+    const checks = [
+      { id: 'nombre',      err: 'err-nombre',  fn: v => v.trim().length >= 2 },
+      { id: 'idEstudiante',err: 'err-id',      fn: v => v.trim().length >= 2 },
+      { id: 'correo',      err: 'err-correo',  fn: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) },
+      { id: 'telegram',    err: 'err-telegram', fn: v => v.trim().length >= 2 },
+      { id: 'fecha',       err: 'err-fecha',   fn: v => v !== '' },
+      { id: 'motivo',      err: 'err-motivo',  fn: v => v !== '' },
+    ];
+    checks.forEach(({ id, err, fn }) => {
+      const el  = document.getElementById(id);
+      const msg = document.getElementById(err);
+      if (!fn(el.value)) { el.classList.add('error'); msg.classList.add('show'); ok = false; }
+      else               { el.classList.remove('error'); msg.classList.remove('show'); }
+    });
+
+    // File
+    const errFile = document.getElementById('err-archivo');
+    if (!fileInput.files[0]) {
+      errFile.classList.add('show'); ok = false;
+    } else {
+      errFile.classList.remove('show');
+    }
+    return ok;
+  }
+
+  // ── Submit ───────────────────────────────────────────────────
+  // 🔧 REEMPLAZA esta URL con la URL de tu Webhook en n8n
+  const WEBHOOK_URL = 'https://embattled-unlovable-snowless.ngrok-free.dev/webhook-test/justificaciones';
+
+  document.getElementById('justForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    const btn     = document.getElementById('btnSubmit');
+    const btnText = document.getElementById('btnText');
+    const spinner = document.getElementById('spinner');
+
+    btn.disabled = true;
+    btnText.textContent = 'Enviando...';
+    spinner.style.display = 'block';
+
+    try {
+      const formData = new FormData();
+      formData.append('nombre',       document.getElementById('nombre').value.trim());
+      formData.append('idEstudiante', document.getElementById('idEstudiante').value.trim());
+      formData.append('correo',       document.getElementById('correo').value.trim());
+      formData.append('telegram',     document.getElementById('telegram').value.trim());
+      formData.append('fecha',        document.getElementById('fecha').value);
+      formData.append('motivo',       document.getElementById('motivo').value);
+      formData.append('descripcion',  document.getElementById('descripcion').value.trim());
+      formData.append('archivo',      fileInput.files[0]);
+      formData.append('timestamp',    new Date().toISOString());
+
+      const res = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (res.ok) {
+        showToast('success', '¡Solicitud enviada!', 'Recibirás el resultado por Telegram en breve.');
+        document.getElementById('justForm').reset();
+        fileName.style.display = 'none';
+      } else {
+        throw new Error('Error del servidor');
+      }
+    } catch (err) {
+      showToast('error', 'Error al enviar', 'Verifica tu conexión o intenta de nuevo.');
+    } finally {
+      btn.disabled = false;
+      btnText.textContent = 'Enviar Solicitud →';
+      spinner.style.display = 'none';
+    }
+  });
+
+  // Limpiar error on input
+  document.querySelectorAll('input, select, textarea').forEach(el => {
+    el.addEventListener('input', () => {
+      el.classList.remove('error');
+      const err = document.getElementById('err-' + el.id);
+      if (err) err.classList.remove('show');
+    });
+  });
+</script>
+</body>
+</html>
