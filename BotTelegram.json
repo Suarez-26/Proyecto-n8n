@@ -1,0 +1,309 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "*"
+        ],
+        "additionalFields": {}
+      },
+      "id": "f905bf1e-4f21-4593-963f-531ad64d5e87",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        -528,
+        256
+      ],
+      "webhookId": "77359866-39de-496d-ba37-de67e2166b92",
+      "credentials": {
+        "telegramApi": {
+          "id": "P9wWhtSbj38K65XG",
+          "name": "JustificacionInasistencias_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.output }}",
+              "operation": "contains",
+              "value2": "sheet"
+            }
+          ]
+        }
+      },
+      "id": "1dc7c7eb-ce45-4a05-be43-1637c010e1f5",
+      "name": "Is Sheet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        80,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json[\"message\"][\"chat\"][\"id\"]}}",
+        "text": "={{ $json.output }}{{ $json.output }}",
+        "additionalFields": {}
+      },
+      "id": "1cf90eff-d3a3-441c-8b42-55007c586a40",
+      "name": "Send Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        304
+      ],
+      "webhookId": "616c7a1a-6c7c-48fb-90b5-184233f1dbc1",
+      "credentials": {
+        "telegramApi": {
+          "id": "P9wWhtSbj38K65XG",
+          "name": "JustificacionInasistencias_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres un clasificador de intenciones.\n\nTu tarea es analizar el mensaje del usuario y responder SOLO con una de estas dos palabras:\n- general\n- sheet\n\nResponde \"sheet\" si el usuario:\n- pide datos, números o información almacenada\n- pregunta sobre ventas, clientes, inventario, registros, reportes\n- hace consultas que podrían estar en una hoja de cálculo\n\nResponde \"general\" si:\n- es una pregunta de conocimiento general\n- conversación normal\n- temas que no dependen de datos internos\n\nNO expliques tu respuesta.\nNO agregues nada más.\n\nMensaje del usuario:\n{{ $json.message.text }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -256,
+        256
+      ],
+      "id": "364daf55-f798-4dc1-8615-3bebf2870c8c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Actúa como un asistente inteligente que puede responder preguntas generales.\n\n- Da respuestas claras y bien estructuradas\n- Usa ejemplos cuando ayude\n- Evita respuestas demasiado largas\n- Sé útil y directo\n\nUsuario dice:\n{{ $('Telegram Trigger').item.json.message.text }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        576,
+        496
+      ],
+      "id": "5f92931b-01a1-4c26-8619-e4afa40cb6a7",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        464
+      ],
+      "id": "afdc18c4-d62a-4f69-9ee3-6d3b3211c6ec",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "QwZMDI171AFkY9ML",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        448,
+        736
+      ],
+      "id": "4babeeb9-5c4f-460f-8ebe-ea657192f7b4",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "QwZMDI171AFkY9ML",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "sheetId": "1dgRHzsaCkIMGpZYwuBASA8_DgFjydyoKDpdzjZpb2Ms",
+        "options": {}
+      },
+      "id": "3c809167-22d9-4e8e-912b-da127d1fc378",
+      "name": "Get Sheet Data1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [
+        496,
+        176
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oU8u8rFrSa764KUG",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres un asistente que responde preguntas usando datos de una hoja de cálculo.\n\nReglas:\n- Usa SOLO la información proporcionada en los datos\n- NO inventes datos\n- Si no encuentras la respuesta, di: \"No encontré esa información en la hoja\"\n- Sé claro y directo\n- Responde en español\n\nPregunta del usuario:\n{{ $('Telegram Trigger').item.json.message.text }}\n\nDatos de la hoja:\n{{ JSON.stringify($items('Get Sheet Data1'), null, 2) }}",
+        "options": {}
+      },
+      "id": "a1d021c4-f116-4ecd-9073-63fc5f4443f4",
+      "name": "AI Agent3",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        752,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout",
+        "options": {}
+      },
+      "id": "3f59e981-3dee-47ac-b148-8b69f4edad44",
+      "name": "OpenRouter Chat Model3",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        704,
+        304
+      ],
+      "credentials": {
+        "openRouterApi": {
+          "id": "QwZMDI171AFkY9ML",
+          "name": "OpenRouter account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Sheet?": {
+      "main": [
+        [
+          {
+            "node": "Get Sheet Data1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Is Sheet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sheet Data1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent3": {
+      "main": [
+        [
+          {
+            "node": "Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "27095948db16bb6de7cc045d76ae5c5ea20bee513f321cafc32fc839f573c5fb"
+  }
+}
