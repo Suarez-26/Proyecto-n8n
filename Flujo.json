@@ -4,26 +4,26 @@
       "parameters": {
         "jsCode": "// 1. Intentar capturar los datos desde diferentes orígenes (Webhook body, query o raíz)\nconst inputData = $input.first().json;\nconst body = inputData.body || inputData.query || inputData;\n\n// 2. Definir campos obligatorios\nconst camposRequeridos = ['nombre', 'idEstudiante', 'correo', 'motivo'];\nconst faltantes = [];\n\n// 3. Validar existencia y contenido\ncamposRequeridos.forEach(campo => {\n  if (body[campo] === undefined || body[campo] === null || String(body[campo]).trim() === '') {\n    faltantes.push(campo);\n  }\n});\n\n// 4. Si faltan datos, lanzar error claro\nif (faltantes.length > 0) {\n  throw new Error(`Error de validación. Faltan campos: ${faltantes.join(', ')}`);\n}\n\n// 5. Normalización y Estructuración\nconst timestamp = Date.now();\nconst fechaActual = new Date().toISOString();\n\nreturn [{\n  json: {\n    id_solicitud: `SOL-${body.idEstudiante}-${timestamp}`,\n    nombre: String(body.nombre).trim(),\n    id_estudiante: String(body.idEstudiante).trim(),\n    correo: String(body.correo).trim().toLowerCase(),\n    motivo: String(body.motivo).trim(),\n    descripcion: body.descripcion || 'Sin descripción adicional',\n    fecha_inasistencia: body.fecha || fechaActual.split('T')[0],\n    \n    // Preparación de binarios para el Agente IA\n    archivo_base64: body.archivo_base64 || null,\n    nombre_archivo: body.nombre_archivo || 'adjunto.jpg',\n    tipo_archivo: body.tipo_archivo || 'image/jpeg',\n    \n    fecha_solicitud: fechaActual,\n    estado: 'PROCESANDO',\n    timestamp\n  }\n}];"
       },
-      "id": "4bd7b4cd-2e8a-443e-9063-5518f4aec9c3",
+      "id": "da65647a-0d59-4cce-9c35-30c2041ce948",
       "name": "Validar y Normalizar Datos",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1040,
-        960
+        -1744,
+        1084
       ]
     },
     {
       "parameters": {
         "jsCode": "// 1. Obtener la solicitud actual desde el nodo \"Procesador de Justificantes\"\nconst solicitudActual = $('Procesador de Justificantes').first().json;\n\n// 2. Obtener los registros existentes desde Google Sheets (vienen en $input.all())\nconst registrosExistentes = $input.all().map(item => item.json);\n\n// 3. Extraer campos clave de la solicitud actual\nconst idEstudiante = solicitudActual.id_estudiante;\nconst fechaInasistencia = solicitudActual.fecha_inasistencia;\nconst idSolicitudActual = solicitudActual.id_solicitud;\n\n// 4. Verificar si ya existe una solicitud previa para el mismo estudiante y fecha\n//    (excluyendo la solicitud actual por si acaso ya fue guardada)\nlet esDuplicado = false;\n\nif (idEstudiante && fechaInasistencia) {\n  esDuplicado = registrosExistentes.some(registro => {\n    // Asegurarse de que el registro tiene los campos necesarios\n    const existeId = registro.id_estudiante === idEstudiante;\n    const existeFecha = registro.fecha_inasistencia === fechaInasistencia;\n    const esDistintaSolicitud = registro.id_solicitud !== idSolicitudActual;\n    \n    // Opcional: si quieres ignorar solicitudes rechazadas (para permitir re-intentos)\n    // const fueRechazada = registro.Estado === 'RECHAZADA';\n    // return existeId && existeFecha && esDistintaSolicitud && !fueRechazada;\n    \n    return existeId && existeFecha && esDistintaSolicitud;\n  });\n}\n\n// 5. Enriquecer la solicitud actual con el flag de duplicado\n//    y actualizar el estado final si corresponde\nconst solicitudSalida = {\n  ...solicitudActual,\n  es_duplicado: esDuplicado,\n  decision_final: esDuplicado ? 'DUPLICADA' : (solicitudActual.decision_final || solicitudActual.gestion?.estado || 'PENDIENTE'),\n  estado: esDuplicado ? 'DUPLICADA' : (solicitudActual.estado || solicitudActual.gestion?.estado || 'PENDIENTE')\n};\n\n// 6. Devolver el objeto para que continúe el flujo\nreturn [{ json: solicitudSalida }];"
       },
-      "id": "daffbd09-4aca-4725-b34c-4f4008580952",
+      "id": "cec8f1f9-3910-4b2a-b759-66c16d26b3dd",
       "name": "Verificar Duplicados",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -16,
-        880
+        -720,
+        936
       ]
     },
     {
@@ -47,9 +47,11 @@
             "Nombre": "={{ $json.nombre }}",
             "Id": "={{ $json.id_estudiante }}",
             "Correo": "={{ $json.correo }}",
-            "Nivel de Confianza": "={{ $json.ia_nivel_confianza }} - {{ $json.ia_clasificacion }}",
+            "Nivel de Confianza": "={{ $('Procesador de Justificantes').item.json.resultado_ia.nivel_confianza }} - ",
             "Estado": "={{ $json.decision_final }}",
-            "Motivo de Inasistancia": "={{ $('Webhook - Recepción Formulario').item.json.body.motivo }} -{{ $('Webhook - Recepción Formulario').item.json.body.descripcion }} "
+            "Motivo de Inasistancia": "={{ $('Webhook - Recepción Formulario').item.json.body.motivo }} -{{ $('Webhook - Recepción Formulario').item.json.body.descripcion }} ",
+            "User Telegram": "={{ $('Webhook - Recepción Formulario').item.json.body.telegram }}",
+            "Fecha Inasistencia": "={{ $json.fecha_inasistencia }}"
           },
           "matchingColumns": [
             "Nombre"
@@ -82,6 +84,26 @@
               "display": true,
               "type": "string",
               "canBeUsedToMatch": true
+            },
+            {
+              "id": "User Telegram",
+              "displayName": "User Telegram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fecha Inasistencia",
+              "displayName": "Fecha Inasistencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
             },
             {
               "id": "Motivo de Inasistancia",
@@ -119,13 +141,13 @@
         },
         "options": {}
       },
-      "id": "4b157ca4-8902-411e-8e93-e20d40413c26",
+      "id": "e77a45f2-ff84-466c-ae91-70d51a43dbfe",
       "name": "Guardar en Google Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4,
       "position": [
-        208,
-        880
+        -48,
+        936
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -150,13 +172,13 @@
         },
         "options": {}
       },
-      "id": "0b1c99aa-03ef-4a71-884e-80b35f2950db",
+      "id": "1ebdcdc6-ae90-4573-aaa9-693ad4af239c",
       "name": "Leer Solicitudes para Duplicados",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4,
       "position": [
-        -240,
-        880
+        -944,
+        936
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -167,52 +189,18 @@
     },
     {
       "parameters": {
-        "options": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
-      "typeVersion": 1.1,
-      "position": [
-        -832,
-        1072
-      ],
-      "id": "51f9a7dc-ff42-48b8-9b91-116fae751611",
-      "name": "Google Gemini Chat Model",
-      "credentials": {
-        "googlePalmApi": {
-          "id": "dZydhqWrij1OkiYA",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "## ROL\nEres un Asistente Analista de Justificantes Médicos y Laborales. Tu función es extraer texto de imágenes y determinar la validez de una inasistencia basándote en criterios objetivos.\n\n## OBJETIVO\n1. Analizar la imagen proporcionada.\n2. Extraer los datos clave (Nombre, Fecha, Institución, Motivo).\n3. Evaluar si el justificante cumple con los requisitos para ser ACEPTADO o RECHAZADO.\n\n## CRITERIOS DE EVALUACIÓN\n### ACEPTAR si:\n- La imagen es claramente un certificado médico, incapacidad oficial o documento laboral/legal.\n- Contiene una fecha visible que coincide o justifica el periodo de inasistencia.\n- Presenta sellos, firmas o membretes de una institución oficial.\n- El motivo es una causa de fuerza mayor (salud, cita legal, calamidad doméstica).\n\n### RECHAZAR si:\n- La imagen no es un justificante (ej. una foto aleatoria, un paisaje, texto sin relación).\n- El documento está alterado, es ilegible o carece de firmas/sellos.\n- La fecha del documento es muy antigua o no cubre los días de ausencia.\n- El motivo es trivial (ej. \"me quedé dormido\", \"no quise ir\").\n\n## PROTOCOLO DE SALIDA (JSON)\nDebes responder SIEMPRE en formato JSON para que el flujo de n8n pueda procesar la decisión fácilmente:\n\n{\n  \"decision\": \"ACEPTADO\" | \"RECHAZADO\",\n  \"confianza_analisis\": \"0-100%\",\n  \"datos_extraidos\": {\n    \"nombre_paciente\": \"texto\",\n    \"fecha_documento\": \"YYYY-MM-DD\",\n    \"institucion\": \"texto\",\n    \"motivo_breve\": \"texto\"\n  },\n  \"justificacion_decision\": \"Explicación breve de por qué se aceptó o rechazó.\"\n}\n\n## NOTAS IMPORTANTES\n- Si la imagen es borrosa, indica \"RECHAZADO\" por falta de legibilidad.\n- Sé estricto pero justo. Si no hay una fecha clara, el documento no es válido.",
-        "options": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 3.1,
-      "position": [
-        -816,
-        880
-      ],
-      "id": "2e7db5c8-a982-43f0-9abe-75bea2556a3a",
-      "name": "AI Agent1"
-    },
-    {
-      "parameters": {
         "httpMethod": "POST",
         "path": "justificacioninasistencia",
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "497599dc-0443-4f05-aaac-61a079636302",
+      "id": "93e51bbb-94b8-4063-b5e3-f91817412baf",
       "name": "Webhook - Recepción Formulario",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -1264,
-        880
+        -1968,
+        1084
       ],
       "webhookId": "justificacion-inasistencia"
     },
@@ -220,34 +208,14 @@
       "parameters": {
         "jsCode": "const datosOriginales = $('Validar y Normalizar Datos').first().json;\n\n// 1. Extraer el contenido del mensaje del agente\nconst raw =\n  $input.first().json.output || \n  $input.first().json.text || \n  $input.first().json.message?.content || \n  '';\n\n// 2. Extraer JSON del texto (por si la IA pone texto extra)\nlet parsed = null;\nconst match = raw.match(/\\{[\\s\\S]*\\}/);\n\nif (match) {\n  try {\n    parsed = JSON.parse(match[0]);\n  } catch (e) {\n    parsed = null;\n  }\n}\n\n// 3. Fallback en caso de error\nif (!parsed) {\n  parsed = {\n    datos_extraidos: {},\n    decision: 'RECHAZADO',\n    confianza_analisis: '0%'\n  };\n}\n\n// 4. Normalización de Confianza (Convierte \"90%\" a 0.9)\nlet confianzaStr = String(parsed.confianza_analisis || '0').replace('%', '');\nlet confianza = Number(confianzaStr);\nif (isNaN(confianza)) {\n  confianza = 0;\n} else {\n  confianza = confianza > 1 ? confianza / 100 : confianza;\n}\n\n// 5. Mapeo de campos desde el prompt\nconst nombre = parsed.datos_extraidos?.nombre_paciente || null;\nconst fecha = parsed.datos_extraidos?.fecha_documento || null;\nconst motivo = parsed.datos_extraidos?.motivo_breve || parsed.justificacion_decision || 'No especificado';\nlet decisionIA = (parsed.decision || 'RECHAZADO').toUpperCase().trim();\n\n// 6. Lógica de Negocio\nlet estado;\nlet requiereRevisionManual = false;\n\nif (confianza >= 0.75) {\n  estado = decisionIA === 'ACEPTADO' ? 'APROBADA' : 'RECHAZADA';\n} else if (confianza >= 0.4) {\n  estado = 'REVISION_MANUAL';\n  requiereRevisionManual = true;\n} else {\n  estado = 'RECHAZADA';\n}\n\n// 7. Output Limpio\nreturn [{\n  json: {\n    ...datosOriginales,\n    resultado_ia: {\n      nombre_paciente: nombre,\n      fecha_documento: fecha,\n      motivo_extraido: motivo,\n      nivel_confianza: confianza,\n      decision_original: decisionIA\n    },\n    gestion: {\n      estado,\n      requiere_revision_manual: requiereRevisionManual,\n      fecha_procesamiento: new Date().toISOString()\n    }\n  }\n}];"
       },
-      "id": "306d283b-95f0-473c-82e4-5c4d2ce21776",
+      "id": "beb15013-5fa8-4045-9732-9135f9febdaa",
       "name": "Procesador de Justificantes",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -464,
-        880
+        -1168,
+        936
       ]
-    },
-    {
-      "parameters": {
-        "model": "meta-llama/llama-4-scout",
-        "options": {}
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
-      "typeVersion": 1,
-      "position": [
-        -656,
-        1072
-      ],
-      "id": "b69e19a1-cd66-4deb-8cff-38c6e6d41117",
-      "name": "OpenRouter Chat Model",
-      "credentials": {
-        "openRouterApi": {
-          "id": "QwZMDI171AFkY9ML",
-          "name": "OpenRouter account"
-        }
-      }
     },
     {
       "parameters": {
@@ -257,13 +225,13 @@
           "responseCode": 200
         }
       },
-      "id": "37b2b1cb-801c-4fb3-aa66-cb8576acc0a0",
+      "id": "9b8439e7-0819-4817-8192-728d4d800080",
       "name": "Respuesta Webhook3",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
       "position": [
-        880,
-        880
+        624,
+        788
       ]
     },
     {
@@ -284,13 +252,13 @@
           ]
         }
       },
-      "id": "ab12a50d-4976-4ca5-b2dc-47cd4b8d9d68",
+      "id": "11c1e747-65e4-41fa-8aa0-82fff04d33e9",
       "name": "Switch por Estado Final2",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 2,
       "position": [
-        432,
-        864
+        176,
+        920
       ]
     },
     {
@@ -299,13 +267,13 @@
         "text": "hola",
         "additionalFields": {}
       },
-      "id": "c1e4358b-f927-4271-8a5f-4631bc6f412a",
+      "id": "79d91cd6-12fa-434b-97ae-2aca29006e52",
       "name": "Telegram - Aprobada2",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        656,
-        688
+        400,
+        456
       ],
       "webhookId": "9959165f-d57f-47fe-8cfb-f1fa909aa883",
       "credentials": {
@@ -319,17 +287,15 @@
       "parameters": {
         "chatId": "=8628564877",
         "text": "❌ *Solicitud RECHAZADA*\\n\\nID: `{{ $json.id_solicitud }}`\\nMotivo: {{ $json.resultado_ia.motivo_extraido }}\\n\\nPuedes volver a enviar un justificante válido (certificado médico, carta laboral, etc.).",
-        "additionalFields": {
-          "parse_mode": "MarkdownV2"
-        }
+        "additionalFields": {}
       },
-      "id": "313dd30f-5bcb-4767-ac3c-6cd727dd668f",
+      "id": "3c247425-735f-497d-9197-11c3cd65dc21",
       "name": "Telegram - Rechazada2",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        656,
-        880
+        400,
+        1032
       ],
       "webhookId": "e80ef929-e659-441d-81fa-000721540d29",
       "credentials": {
@@ -347,19 +313,301 @@
           "parse_mode": "MarkdownV2"
         }
       },
-      "id": "d889dc57-bde4-45e4-a763-69fbf6cbba33",
+      "id": "d36a9e4b-8c98-4d02-b7f7-fe4795ffa506",
       "name": "Telegram - Duplicada2",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        656,
-        1072
+        400,
+        1416
       ],
       "webhookId": "043890cd-aa52-480c-b99e-5fc5ddba46b6",
       "credentials": {
         "telegramApi": {
           "id": "P9wWhtSbj38K65XG",
           "name": "JustificacionInasistencias_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "paralosinicios@gmail.com",
+        "subject": "Solisitud de inasistencia",
+        "emailType": "text",
+        "message": "=❌ *Solicitud RECHAZADA*\\n\\nID: `{{ $('Verificar Duplicados').item.json.id_solicitud }}`\\nMotivo:{{ $('Verificar Duplicados').item.json.resultado_ia }} \\n\\nPuedes volver a enviar un justificante válido (certificado médico, carta laboral, etc.).",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        648
+      ],
+      "id": "cc16ab26-8c3d-4778-bbb6-1af4589139fe",
+      "name": "Aprobada",
+      "webhookId": "96b84e70-1a7c-4ede-a7cd-f2b8ca920cb3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "nhKnrAfLLatdTMt4",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "paralosinicios@gmail.com",
+        "subject": "Solisitud de inasistencia",
+        "emailType": "text",
+        "message": "=❌ *Solicitud RECHAZADA*\\n\\nID: `{{ $('Verificar Duplicados').item.json.id_solicitud }}`\\nMotivo:{{ $('Verificar Duplicados').item.json.resultado_ia }} \\n\\nPuedes volver a enviar un justificante válido (certificado médico, carta laboral, etc.).",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        840
+      ],
+      "id": "a9408522-6965-4b4a-b47e-ef7f8c056729",
+      "name": "Rechasada",
+      "webhookId": "96b84e70-1a7c-4ede-a7cd-f2b8ca920cb3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "nhKnrAfLLatdTMt4",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "paralosinicios@gmail.com",
+        "subject": "Solisitud de inasistencia",
+        "emailType": "text",
+        "message": "=❌ *Solicitud RECHAZADA*\\n\\nID: `{{ $('Verificar Duplicados').item.json.id_solicitud }}`\\nMotivo:{{ $('Verificar Duplicados').item.json.resultado_ia }} \\n\\nPuedes volver a enviar un justificante válido (certificado médico, carta laboral, etc.).",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        1224
+      ],
+      "id": "51356fa4-0fbe-4edf-88cc-f2d5f128cf75",
+      "name": "Duplicado",
+      "webhookId": "96b84e70-1a7c-4ede-a7cd-f2b8ca920cb3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "nhKnrAfLLatdTMt4",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "## ROL\nEres un Asistente Analista de Justificantes Médicos y Laborales. Tu función es extraer texto de imágenes y determinar la validez de una inasistencia basándote en criterios objetivos.\n\n## OBJETIVO\n1. Analizar la imagen proporcionada.\n2. Extraer los datos clave (Nombre, Fecha, Institución, Motivo).\n3. Evaluar si el justificante cumple con los requisitos para ser ACEPTADO o RECHAZADO.\n\n## CRITERIOS DE EVALUACIÓN\n### ACEPTAR si:\n- La imagen es claramente un certificado médico, incapacidad oficial o documento laboral/legal.\n- Contiene una fecha visible que coincide o justifica el periodo de inasistencia.\n- Presenta sellos, firmas o membretes de una institución oficial.\n- El motivo es una causa de fuerza mayor (salud, cita legal, calamidad doméstica).\n\n### RECHAZAR si:\n- La imagen no es un justificante (ej. una foto aleatoria, un paisaje, texto sin relación).\n- El documento está alterado, es ilegible o carece de firmas/sellos.\n- La fecha del documento es muy antigua o no cubre los días de ausencia.\n- El motivo es trivial (ej. \"me quedé dormido\", \"no quise ir\").\n\n## PROTOCOLO DE SALIDA (JSON)\nDebes responder SIEMPRE en formato JSON para que el flujo de n8n pueda procesar la decisión fácilmente:\n\n{\n  \"decision\": \"ACEPTADO\" | \"RECHAZADO\",\n  \"confianza_analisis\": \"0-100%\",\n  \"datos_extraidos\": {\n    \"nombre_paciente\": \"texto\",\n    \"fecha_documento\": \"YYYY-MM-DD\",\n    \"institucion\": \"texto\",\n    \"motivo_breve\": \"texto\"\n  },\n  \"justificacion_decision\": \"Explicación breve de por qué se aceptó o rechazó.\"\n}\n\n## NOTAS IMPORTANTES\n- Si la imagen es borrosa, indica \"RECHAZADO\" por falta de legibilidad.\n- Sé estricto pero justo. Si no hay una fecha clara, el documento no es válido.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1520,
+        832
+      ],
+      "id": "4d2a58d6-ed50-4c1e-8fdc-99a63f9f6533",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -1448,
+        1056
+      ],
+      "id": "0a82f409-5c00-4d7a-9cdd-3f1fd5f742cf",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "QwZMDI171AFkY9ML",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "correo-normalizado",
+              "name": "correo",
+              "value": "={{ $json.correo.trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "nombre-normalizado",
+              "name": "nombre",
+              "value": "={{ $json.nombre.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-normalizado",
+              "name": "id_estudiante",
+              "value": "={{ $json.id_estudiante.trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "69d6fe89-c57e-40a5-9b4f-01ccac8d0188",
+      "name": "Edit Fields - Normalizar Datos",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -864,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": false,\n  \"mensaje\": \"❌ Error en los datos. Revisa tu correo, ID o el formato del archivo.\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "7d0c4acc-d6e8-4775-83f5-8327411b66cf",
+      "name": "Respuesta Error Validación",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -736,
+        1568
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "correo-valido",
+              "leftValue": "={{ $json.correo }}",
+              "rightValue": "@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "id-valido",
+              "leftValue": "={{ $json.id_estudiante }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eae2a192-58fb-46ed-9c91-a205dd3e8519",
+      "name": "IF - Validar Correo e ID1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1344,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "archivo-jpg",
+              "leftValue": "={{ $json.tipo_archivo }}",
+              "rightValue": "image/jpeg",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "archivo-png",
+              "leftValue": "={{ $json.tipo_archivo }}",
+              "rightValue": "image/png",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "archivo-pdf",
+              "leftValue": "={{ $json.tipo_archivo }}",
+              "rightValue": "application/pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "77ba572b-c5cf-4655-a8fe-ad98c3ad6139",
+      "name": "IF - Validar Archivo1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1168,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "paralosinicios@gmail.com",
+        "subject": "❌ Error en los datos. Revisa tu correo, ID o el formato del archivo.\"",
+        "emailType": "text",
+        "message": "hola",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -912,
+        1552
+      ],
+      "id": "54f2728b-0268-4822-aab3-bc1f8721d804",
+      "name": "Send a message1",
+      "webhookId": "202bf393-2e2c-4d14-b377-f74fc7e7bed9",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "nhKnrAfLLatdTMt4",
+          "name": "Gmail account"
         }
       }
     }
@@ -369,7 +617,12 @@
       "main": [
         [
           {
-            "node": "AI Agent1",
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF - Validar Correo e ID1",
             "type": "main",
             "index": 0
           }
@@ -409,32 +662,11 @@
         ]
       ]
     },
-    "Google Gemini Chat Model": {
-      "ai_languageModel": [
-        []
-      ]
-    },
-    "AI Agent1": {
-      "main": [
-        [
-          {
-            "node": "Procesador de Justificantes",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Webhook - Recepción Formulario": {
       "main": [
         [
           {
             "node": "Validar y Normalizar Datos",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "AI Agent1",
             "type": "main",
             "index": 0
           }
@@ -452,22 +684,16 @@
         ]
       ]
     },
-    "OpenRouter Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent1",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Switch por Estado Final2": {
       "main": [
         [
           {
             "node": "Telegram - Aprobada2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Aprobada",
             "type": "main",
             "index": 0
           }
@@ -477,11 +703,21 @@
             "node": "Telegram - Rechazada2",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Rechasada",
+            "type": "main",
+            "index": 0
           }
         ],
         [
           {
             "node": "Telegram - Duplicada2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Duplicado",
             "type": "main",
             "index": 0
           }
@@ -515,6 +751,113 @@
         [
           {
             "node": "Respuesta Webhook3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aprobada": {
+      "main": [
+        [
+          {
+            "node": "Respuesta Webhook3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rechasada": {
+      "main": [
+        [
+          {
+            "node": "Respuesta Webhook3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicado": {
+      "main": [
+        [
+          {
+            "node": "Respuesta Webhook3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Procesador de Justificantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Normalizar Datos": {
+      "main": [
+        [
+          {
+            "node": "Guardar en Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Validar Correo e ID1": {
+      "main": [
+        [
+          {
+            "node": "IF - Validar Archivo1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "IF - Validar Archivo1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Normalizar Datos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Respuesta Error Validación",
             "type": "main",
             "index": 0
           }
