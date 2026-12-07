@@ -312,6 +312,32 @@
     }
     .error-msg.show { display: block; }
 
+    .demo-panel {
+      display: grid;
+      gap: .75rem;
+      margin-bottom: 1.5rem;
+      color: var(--text);
+    }
+    .demo-panel[hidden], .demo-result[hidden] { display: none; }
+    .demo-panel .notice { margin: 0; }
+    .btn-example {
+      justify-self: start;
+      padding: .55rem .9rem;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .demo-result {
+      margin-top: 1.25rem;
+      padding: 1rem;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+    }
+    .demo-result p { margin-top: .35rem; }
+
     @media (max-width: 480px) {
       .row { grid-template-columns: 1fr; }
       .card { padding: 1.5rem; }
@@ -324,11 +350,15 @@
   <div class="header">
     <div class="badge">Sistema Automatizado</div>
     <h1>Justificación de<br><span>Inasistencia</span></h1>
-    <p class="subtitle">Completa el formulario y adjunta tu documento soporte. Recibirás el resultado por Telegram.</p>
+    <p class="subtitle">Prueba el registro de una justificación de inasistencia.</p>
   </div>
 
   <div class="card">
-    <form id="justForm" novalidate>
+    <form id="justForm" data-webhook-url="" novalidate>
+      <div class="demo-panel" id="demoPanel" hidden>
+        <p class="notice">Modo demostración. Usa datos ficticios. El formulario no envía datos a ningún servicio.</p>
+        <button type="button" id="btnExample" class="btn-example">Cargar ejemplo ficticio</button>
+      </div>
 
       <!-- Datos personales -->
       <div class="section-title">Datos del Estudiante</div>
@@ -406,7 +436,7 @@
       <div class="notice">
         <span class="notice-icon">ℹ️</span>
         <div>
-          Tu solicitud será analizada automáticamente por IA. Recibirás una notificación en Telegram con el resultado en menos de 5 minutos.
+          <span id="modeNotice">El resultado de la demostración se muestra en esta página.</span>
         </div>
       </div>
 
@@ -416,6 +446,11 @@
       </button>
 
     </form>
+    <section class="demo-result" id="demoResult" aria-live="polite" hidden>
+      <strong>Resultado simulado</strong>
+      <p>Solicitud de ejemplo · En revisión manual</p>
+      <p>La confianza simulada es del 60 %. El resultado solo se muestra en el navegador.</p>
+    </section>
   </div>
 </div>
 
@@ -433,6 +468,57 @@
   const uploadArea = document.getElementById('uploadArea');
   const fileInput  = document.getElementById('archivo');
   const fileName   = document.getElementById('fileName');
+  const form = document.getElementById('justForm');
+  const webhookUrl = form.dataset.webhookUrl.trim();
+  const demoMode = !webhookUrl;
+  const demoResult = document.getElementById('demoResult');
+  const demoPanel = document.getElementById('demoPanel');
+  const btnText = document.getElementById('btnText');
+  const submitLabel = demoMode ? 'Simular solicitud →' : 'Enviar solicitud →';
+
+  demoPanel.hidden = !demoMode;
+  btnText.textContent = submitLabel;
+  if (!demoMode) {
+    document.getElementById('modeNotice').textContent = 'La solicitud se envía a la instancia de n8n configurada.';
+  }
+
+  document.getElementById('btnExample').addEventListener('click', () => {
+    const sample = {
+      "nombre": "Estudiante de ejemplo",
+      "idEstudiante": "DEMO-001",
+      "correo": "estudiante@example.com",
+      "telegram": "@usuario_demo",
+      "fecha": "2026-01-15",
+      "motivo": "laboral",
+      "descripcion": "Solicitud ficticia para mostrar el estado de revisión."
+    };
+    for (const [name, value] of Object.entries(sample)) {
+      const input = form.elements.namedItem(name);
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 180;
+    const drawing = canvas.getContext('2d');
+    drawing.fillStyle = '#fff';
+    drawing.fillRect(0, 0, canvas.width, canvas.height);
+    drawing.fillStyle = '#152132';
+    drawing.font = 'bold 25px sans-serif';
+    drawing.fillText('Documento ficticio', 24, 62);
+    drawing.font = '18px sans-serif';
+    drawing.fillText('Soporte para la demostración', 24, 104);
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const file = new File([blob], 'soporte-ficticio.png', { type: 'image/png' });
+      const files = new DataTransfer();
+      files.items.add(file);
+      fileInput.files = files.files;
+      fileInput.dispatchEvent(new Event('change'));
+      document.getElementById('err-archivo').classList.remove('show');
+    }, 'image/png');
+  });
 
   fileInput.addEventListener('change', () => {
     if (fileInput.files[0]) {
@@ -484,26 +570,32 @@
       else               { el.classList.remove('error'); msg.classList.remove('show'); }
     });
 
-    // File
+    const file = fileInput.files[0];
     const errFile = document.getElementById('err-archivo');
-    if (!fileInput.files[0]) {
-      errFile.classList.add('show'); ok = false;
-    } else {
-      errFile.classList.remove('show');
+    let fileError = '';
+    if (!file) {
+      fileError = 'Debes adjuntar un documento soporte';
+    } else if (!/\.(pdf|jpe?g|png)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+      fileError = 'Adjunta un PDF, JPG o PNG de hasta 5 MB';
     }
+    errFile.textContent = fileError;
+    errFile.classList.toggle('show', Boolean(fileError));
+    if (fileError) ok = false;
     return ok;
   }
 
-  // ── Submit ───────────────────────────────────────────────────
-  // 🔧 REEMPLAZA esta URL con la URL de tu Webhook en n8n
-  const WEBHOOK_URL = 'https://embattled-unlovable-snowless.ngrok-free.dev/webhook-test/justificacioninasistencia';
-
-  document.getElementById('justForm').addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
+    demoResult.hidden = true;
     if (!validate()) return;
 
+    if (demoMode) {
+      demoResult.hidden = false;
+      demoResult.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+
     const btn     = document.getElementById('btnSubmit');
-    const btnText = document.getElementById('btnText');
     const spinner = document.getElementById('spinner');
 
     btn.disabled = true;
@@ -522,13 +614,13 @@
       formData.append('archivo',      fileInput.files[0]);
       formData.append('timestamp',    new Date().toISOString());
 
-      const res = await fetch(WEBHOOK_URL, {
+      const res = await fetch(webhookUrl, {
         method: 'POST',
         body: formData
       });
 
       if (res.ok) {
-        showToast('success', '¡Solicitud enviada!', 'Recibirás el resultado por Telegram en breve.');
+        showToast('success', '¡Solicitud enviada!', 'La instancia de n8n recibió el formulario.');
         document.getElementById('justForm').reset();
         fileName.style.display = 'none';
       } else {
@@ -538,7 +630,7 @@
       showToast('error', 'Error al enviar', 'Verifica tu conexión o intenta de nuevo.');
     } finally {
       btn.disabled = false;
-      btnText.textContent = 'Enviar Solicitud →';
+      btnText.textContent = submitLabel;
       spinner.style.display = 'none';
     }
   });

@@ -15,13 +15,7 @@
         -688,
         1712
       ],
-      "webhookId": "77359866-39de-496d-ba37-de67e2166b92",
-      "credentials": {
-        "telegramApi": {
-          "id": "P9wWhtSbj38K65XG",
-          "name": "JustificacionInasistencias_bot"
-        }
-      }
+      "webhookId": "77359866-39de-496d-ba37-de67e2166b92"
     },
     {
       "parameters": {
@@ -47,7 +41,7 @@
     {
       "parameters": {
         "chatId": "={{$node[\"Telegram Trigger\"].json[\"message\"][\"chat\"][\"id\"]}}",
-        "text": "={{ $json.output }}{{ $json.output }}",
+        "text": "={{ $json.output }}",
         "additionalFields": {}
       },
       "id": "c691bf85-a6e4-4d2a-a9ad-e94985da3e88",
@@ -58,13 +52,7 @@
         688,
         1712
       ],
-      "webhookId": "616c7a1a-6c7c-48fb-90b5-184233f1dbc1",
-      "credentials": {
-        "telegramApi": {
-          "id": "P9wWhtSbj38K65XG",
-          "name": "JustificacionInasistencias_bot"
-        }
-      }
+      "webhookId": "616c7a1a-6c7c-48fb-90b5-184233f1dbc1"
     },
     {
       "parameters": {
@@ -108,18 +96,12 @@
         2128
       ],
       "id": "a5506cb8-826b-48c5-9edf-8699a83af783",
-      "name": "OpenRouter Chat Model1",
-      "credentials": {
-        "openRouterApi": {
-          "id": "QwZMDI171AFkY9ML",
-          "name": "OpenRouter account"
-        }
-      }
+      "name": "OpenRouter Chat Model1"
     },
     {
       "parameters": {
         "authentication": "oAuth2",
-        "sheetId": "1dgRHzsaCkIMGpZYwuBASA8_DgFjydyoKDpdzjZpb2Ms",
+        "sheetId": "",
         "options": {}
       },
       "id": "58e63f21-9bc6-45e3-b660-ed60d1899fa0",
@@ -129,13 +111,7 @@
       "position": [
         112,
         1504
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "oU8u8rFrSa764KUG",
-          "name": "Google Sheets account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -164,13 +140,7 @@
       "position": [
         400,
         1632
-      ],
-      "credentials": {
-        "openRouterApi": {
-          "id": "QwZMDI171AFkY9ML",
-          "name": "OpenRouter account"
-        }
-      }
+      ]
     },
     {
       "parameters": {
@@ -184,13 +154,7 @@
         2112
       ],
       "id": "0e365661-cfc7-411e-9c6a-cc8b69054824",
-      "name": "Google Gemini Chat Model1",
-      "credentials": {
-        "googlePalmApi": {
-          "id": "dZydhqWrij1OkiYA",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
+      "name": "Google Gemini Chat Model1"
     },
     {
       "parameters": {
@@ -203,13 +167,7 @@
         1904
       ],
       "id": "8cb06c0a-f77f-43f5-8c41-ed0bcb2386ba",
-      "name": "Google Gemini Chat Model2",
-      "credentials": {
-        "googlePalmApi": {
-          "id": "dZydhqWrij1OkiYA",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
+      "name": "Google Gemini Chat Model2"
     },
     {
       "parameters": {
@@ -223,13 +181,7 @@
         1936
       ],
       "id": "24425e8e-c541-42c9-828c-3175d2dca03a",
-      "name": "OpenRouter Chat Model2",
-      "credentials": {
-        "openRouterApi": {
-          "id": "QwZMDI171AFkY9ML",
-          "name": "OpenRouter account"
-        }
-      }
+      "name": "OpenRouter Chat Model2"
     },
     {
       "parameters": {
@@ -242,13 +194,7 @@
         1600
       ],
       "id": "b536c0b5-e837-4cb4-b785-6dbdff296b2e",
-      "name": "Google Gemini Chat Model3",
-      "credentials": {
-        "googlePalmApi": {
-          "id": "dZydhqWrij1OkiYA",
-          "name": "Google Gemini(PaLM) Api account"
-        }
-      }
+      "name": "Google Gemini Chat Model3"
     }
   ],
   "connections": {
@@ -360,8 +306,6 @@
     }
   },
   "pinData": {},
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "27095948db16bb6de7cc045d76ae5c5ea20bee513f321cafc32fc839f573c5fb"
-  }
+  "name": "Bot de consulta (plantilla)",
+  "active": false
 }

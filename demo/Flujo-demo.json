@@ -1,0 +1,119 @@
+{
+  "name": "Demo local de justificaciones de inasistencia",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7a031a64-8ab5-4e03-bf38-000000000001",
+      "name": "Iniciar demostración"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = {\n  \"nombre\": \"Estudiante de ejemplo\",\n  \"idEstudiante\": \"DEMO-001\",\n  \"correo\": \"estudiante@example.com\",\n  \"telegram\": \"@usuario_demo\",\n  \"fecha\": \"2026-01-15\",\n  \"motivo\": \"laboral\",\n  \"descripcion\": \"Solicitud ficticia para mostrar el estado de revisión.\"\n};\nreturn [{ json: { body } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        0
+      ],
+      "id": "7a031a64-8ab5-4e03-bf38-000000000002",
+      "name": "Solicitud ficticia"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Intentar capturar los datos desde diferentes orígenes (Webhook body, query o raíz)\nconst inputData = $input.first().json;\nconst body = inputData.body || inputData.query || inputData;\n\n// 2. Definir campos obligatorios\nconst camposRequeridos = ['nombre', 'idEstudiante', 'correo', 'motivo'];\nconst faltantes = [];\n\n// 3. Validar existencia y contenido\ncamposRequeridos.forEach(campo => {\n  if (body[campo] === undefined || body[campo] === null || String(body[campo]).trim() === '') {\n    faltantes.push(campo);\n  }\n});\n\n// 4. Si faltan datos, lanzar error claro\nif (faltantes.length > 0) {\n  throw new Error(`Error de validación. Faltan campos: ${faltantes.join(', ')}`);\n}\n\n// 5. Normalización y Estructuración\nconst timestamp = Date.now();\nconst fechaActual = new Date().toISOString();\n\nreturn [{\n  json: {\n    id_solicitud: `SOL-${body.idEstudiante}-${timestamp}`,\n    nombre: String(body.nombre).trim(),\n    id_estudiante: String(body.idEstudiante).trim(),\n    correo: String(body.correo).trim().toLowerCase(),\n    motivo: String(body.motivo).trim(),\n    descripcion: body.descripcion || 'Sin descripción adicional',\n    fecha_inasistencia: body.fecha || fechaActual.split('T')[0],\n    \n    // Preparación de binarios para el Agente IA\n    archivo_base64: body.archivo_base64 || null,\n    nombre_archivo: body.nombre_archivo || 'adjunto.jpg',\n    tipo_archivo: body.tipo_archivo || 'image/jpeg',\n    \n    fecha_solicitud: fechaActual,\n    estado: 'PROCESANDO',\n    timestamp\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        0
+      ],
+      "id": "7a031a64-8ab5-4e03-bf38-000000000003",
+      "name": "Validar y Normalizar Datos"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = {\n  \"decision\": \"ACEPTADO\",\n  \"confianza_analisis\": \"60%\",\n  \"datos_extraidos\": {\n    \"nombre_paciente\": \"Estudiante de ejemplo\",\n    \"fecha_documento\": \"2026-01-15\",\n    \"institucion\": \"Institución de ejemplo\",\n    \"motivo_breve\": \"Diligencia laboral ficticia\"\n  },\n  \"justificacion_decision\": \"Resultado de prueba con confianza media.\"\n};\nreturn [{ json: { output: JSON.stringify(result) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        0
+      ],
+      "id": "7a031a64-8ab5-4e03-bf38-000000000004",
+      "name": "Simular respuesta del modelo"
+    },
+    {
+      "parameters": {
+        "jsCode": "const datosOriginales = $('Validar y Normalizar Datos').first().json;\n\n// 1. Extraer el contenido del mensaje del agente\nconst raw =\n  $input.first().json.output || \n  $input.first().json.text || \n  $input.first().json.message?.content || \n  '';\n\n// 2. Extraer JSON del texto (por si la IA pone texto extra)\nlet parsed = null;\nconst match = raw.match(/\\{[\\s\\S]*\\}/);\n\nif (match) {\n  try {\n    parsed = JSON.parse(match[0]);\n  } catch (e) {\n    parsed = null;\n  }\n}\n\n// 3. Fallback en caso de error\nif (!parsed) {\n  parsed = {\n    datos_extraidos: {},\n    decision: 'RECHAZADO',\n    confianza_analisis: '0%'\n  };\n}\n\n// 4. Normalización de Confianza (Convierte \"90%\" a 0.9)\nlet confianzaStr = String(parsed.confianza_analisis || '0').replace('%', '');\nlet confianza = Number(confianzaStr);\nif (isNaN(confianza)) {\n  confianza = 0;\n} else {\n  confianza = confianza > 1 ? confianza / 100 : confianza;\n}\n\n// 5. Mapeo de campos desde el prompt\nconst nombre = parsed.datos_extraidos?.nombre_paciente || null;\nconst fecha = parsed.datos_extraidos?.fecha_documento || null;\nconst motivo = parsed.datos_extraidos?.motivo_breve || parsed.justificacion_decision || 'No especificado';\nlet decisionIA = (parsed.decision || 'RECHAZADO').toUpperCase().trim();\n\n// 6. Lógica de Negocio\nlet estado;\nlet requiereRevisionManual = false;\n\nif (confianza >= 0.75) {\n  estado = decisionIA === 'ACEPTADO' ? 'APROBADA' : 'RECHAZADA';\n} else if (confianza >= 0.4) {\n  estado = 'REVISION_MANUAL';\n  requiereRevisionManual = true;\n} else {\n  estado = 'RECHAZADA';\n}\n\n// 7. Output Limpio\nreturn [{\n  json: {\n    ...datosOriginales,\n    resultado_ia: {\n      nombre_paciente: nombre,\n      fecha_documento: fecha,\n      motivo_extraido: motivo,\n      nivel_confianza: confianza,\n      decision_original: decisionIA\n    },\n    gestion: {\n      estado,\n      requiere_revision_manual: requiereRevisionManual,\n      fecha_procesamiento: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "id": "7a031a64-8ab5-4e03-bf38-000000000005",
+      "name": "Resultado de la demostración"
+    }
+  ],
+  "connections": {
+    "Iniciar demostración": {
+      "main": [
+        [
+          {
+            "node": "Solicitud ficticia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solicitud ficticia": {
+      "main": [
+        [
+          {
+            "node": "Validar y Normalizar Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar y Normalizar Datos": {
+      "main": [
+        [
+          {
+            "node": "Simular respuesta del modelo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simular respuesta del modelo": {
+      "main": [
+        [
+          {
+            "node": "Resultado de la demostración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
